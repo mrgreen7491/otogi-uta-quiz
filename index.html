@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>むかしばなし うたクイズ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{height:100vh;overflow:hidden;background:#fff7e6;color:#3a2a14;font-family:"BIZ UDPGothic","Yu Gothic","Meiryo",sans-serif;font-weight:bold;text-align:center}
+#screen{height:88vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;padding:1vh 2vw}
+#screen.quiz{gap:1.2vh}
+.quiz h2{font-size:min(7vh,4.4vw);line-height:1.3}
+#bar{height:12vh;display:flex;align-items:center;justify-content:center;gap:1.5vw}
+button{font:inherit;cursor:pointer;border:none;border-radius:1.5vh}
+#bar button{font-size:3vh;padding:1.2vh 2vw;background:#1f3a68;color:#fff}
+#bar button.sub{background:#8a7b66}
+h1{font-size:min(11vh,7vw);color:#1f3a68}
+h2{font-size:min(8vh,4.6vw)}
+.nums{display:grid;grid-template-columns:repeat(4,18vw);gap:3vh 2vw}
+.nums button{height:22vh;font-size:9vh;background:#e8862e;color:#fff}
+.nums button.done{background:#c9b99c}
+.cards{display:flex;gap:2.5vw}
+.cards button{width:29vw;height:44vh;background:#fff;border:.8vh solid #e8862e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;color:inherit}
+.cards .pic{font-size:17vh;line-height:1.15;height:22vh;display:flex;align-items:center;justify-content:center}
+.cards img{max-width:26vw;max-height:25vh}
+.cards .word{font-size:min(7vh,3.4vw)}
+.cards button.ng{opacity:.25}
+.cards button.ok{background:#ffec8a;border-color:#d63a2f;border-width:1.6vh}
+.msg{font-size:5.5vh;line-height:1.2;height:7vh;color:#d63a2f}
+.hint{font-size:min(5vh,3.2vw);line-height:1.25;min-height:6.5vh;color:#1f3a68}
+.lyrics{font-size:min(7.2vh,4.4vw);line-height:1.55}
+.note{font-size:16vh}
+.warn{font-size:2.6vh;color:#a00}
+.warn:empty{display:none}
+#chara{height:34vh;display:none}
+rt{font-size:.4em}
+#full{position:fixed;top:1.2vh;right:1vw;font-size:2.4vh;padding:.8vh 1vw;background:#8a7b66;color:#fff;z-index:9}
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<div id="bar"></div>
+<button id="full">全画面にする</button>
+<script>
+// 曲のデータ。c1・c2 は [言葉, 絵文字, 絵のファイル名]。先頭が正解（画面では並びを混ぜます）
+const SONGS=[
+{id:"kintaro",title:"金太郎",q1:"何の おはなしでしょう？",
+ c1:[["金太郎","🪓","kintaro"],["桃太郎","🍑","momotaro"],["一寸法師","🥢","issun"]],
+ q2:"何に のって お馬の けいこ？",c2:[["くま","🐻","kuma"],["うし","🐮","ushi"],["いのしし","🐗","inoshishi"]],
+ hint:"まさかりかついで きんたろう<br>○○に またがり おうまの けいこ",
+ lyrics:["まさかりかついで　きんたろう","くまに またがり　おうまの けいこ","ハイシィ ドウドウ　ハイ ドウドウ","ハイシィ ドウドウ　ハイ ドウドウ"]},
+{id:"momotaro",title:"桃太郎",q1:"何の おはなしでしょう？",
+ c1:[["桃太郎","🍑","momotaro"],["浦島太郎","🐢","urashima"],["金太郎","🪓","kintaro"]],
+ q2:"こしに つけていた ものは？",c2:[["きびだんご","🍡","kibidango"],["おにぎり","🍙","onigiri"],["まんじゅう","🥮","manju"]],
+ hint:"おこしに つけた ○○○○○<br>ひとつ わたしに くださいな",
+ lyrics:["ももたろうさん　ももたろうさん","おこしに つけた　きびだんご","ひとつ わたしに　くださいな"]},
+{id:"urashima",title:"浦島太郎",q1:"何の おはなしでしょう？",
+ c1:[["浦島太郎","🐢","urashima"],["桃太郎","🍑","momotaro"],["牛若丸","🌙","ushiwaka"]],
+ q2:"おみやげに もらった ものは？",c2:[["玉手箱","🎁","tamatebako"],["打ち出の小づち","🔨","kozuchi"],["かがみ","🪞","kagami"]],
+ hint:"みやげに もらった ○○○○○",
+ lyrics:["むかし むかし　うらしまは","たすけた かめに　つれられて","りゅうぐうじょうへ　きてみれば","えにも かけない　うつくしさ"]},
+{id:"usagikame",title:"うさぎとかめ",q1:"何の おはなしでしょう？",
+ c1:[["うさぎとかめ","🐇🐢","usagikame"],["さるかに合戦","🐒🦀","sarukani"],["鶴の恩返し","🦢","tsuru"]],
+ q2:"うさぎは とちゅうで 何をした？",c2:[["ひるね","😴","hirune"],["水あび","💦","mizuabi"],["ごはん","🍚","gohan"]],
+ hint:"ここらで ちょっと ○○○○○",
+ lyrics:["もしもし かめよ　かめさんよ","せかいの うちに　おまえほど","あゆみの のろい　ものはない","どうして そんなに　のろいのか"]},
+{id:"hanasaka",title:"花咲かじいさん",q1:"何の おはなしでしょう？",
+ c1:[["花咲か<br>じいさん","🌸","hanasaka"],["かぐや姫","🎋","kaguya"],["こぶとり<br>じいさん","👴","kobutori"]],
+ q2:"かれ木に 何を まいた？",c2:[["はい","🌫️","hai"],["水","💧","mizu"],["土","🟤","tsuchi"]],
+ hint:"しょうじきじいさん ○○まけば",
+ lyrics:["うらの はたけで　ポチが なく","しょうじきじいさん　ほったれば","おおばん こばんが","ザクザク ザクザク"]},
+{id:"ushiwaka",title:"牛若丸",q1:"何の おはなしでしょう？",
+ c1:[["牛若丸","🌙","ushiwaka"],["金太郎","🪓","kintaro"],["一寸法師","🥢","issun"]],
+ q2:"はしの上で たたかった あいては？",c2:[["弁慶","🧔","benkei"],["おに","👹","oni"],["てんぐ","👺","tengu"]],
+ hint:"きょうの ごじょうの はしのうえ<br>だいの おとこの ○○○○は",
+ lyrics:["きょうの ごじょうの　はしの うえ","だいの おとこの　べんけいは","ながい なぎなた　ふりあげて","うしわか めがけて　きりかかる"]},
+{id:"shojoji",title:"証城寺のたぬき囃子",q1:"どの どうぶつの うたでしょう？",
+ c1:[["たぬき","🦝","tanuki"],["きつね","🦊","kitsune"],["さる","🐵","saru"]],
+ q2:"おなかを たたく 音は？",c2:[["ぽんぽこぽん","🥁","ponpoko"],["こんこんこん","🚪","konkon"],["ぴょんぴょん","🐇","pyon"]],
+ hint:"おいらの ともだちゃ<br>○○○○○○の ぽん",
+ lyrics:["しょ しょ しょうじょうじ","しょうじょうじの にわは","つ つ つきよだ","みんなでて こいこいこい","おいらの ともだちゃ","ぽんぽこぽんの ぽん"]}
+];
+const $=id=>document.getElementById(id);
+const done=new Set();
+const piano=new Audio(), voice=new Audio();
+let timer=null, actx=null;
+
+function stopAll(){piano.pause();voice.pause();}
+function playPiano(s){stopAll();piano.src="audio/"+s.id+".m4a";piano.currentTime=0;
+  piano.play().catch(()=>{const w=$("warn");if(w)w.textContent="audio/"+s.id+".m4a が ありません";});}
+// 声のファイルがないときは、何も鳴らさずに進みます
+function say(name){voice.pause();voice.src="voice/"+name+".wav";voice.play().catch(()=>{});}
+function pinpon(){actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+  [[880,0],[698,.25]].forEach(([f,t])=>{const o=actx.createOscillator(),g=actx.createGain(),n=actx.currentTime+t;
+  o.frequency.value=f;g.gain.setValueAtTime(.3,n);g.gain.exponentialRampToValueAtTime(.001,n+.6);
+  o.connect(g).connect(actx.destination);o.start(n);o.stop(n+.6);});}
+// 口パク（images の chara_close / half / open / blink。png でも jpg でも使えます）
+// MOUTH は voice/intro.wav の声の大きさを0.06秒ごとに調べたもの（0=閉じる 1=半分 2=大きく）。
+// intro.wav を作り直したら、MOUTH も作り直します。
+const MOUTH="00122212210001222222221000000000012222222221121122212222221112211100000000000122222220000122222222222121211111000000001221112221222221121000000000022221222212102221000001211111210000000000022222222221222222200001222222122212212111222212211211100000000001222222222222210001122221222122112212111221111100000000001220012222222121222100001212222222111111111011000000000012222222122222111222222211110000000000122222222221221000122121111111110000000000222222221001221222221222100002212222122212222222222221000000001222222200012212222122100000";
+const CHARA={};
+["close","half","open","blink"].forEach(k=>["png","jpg"].forEach(x=>{const im=new Image(),u="images/chara_"+k+"."+x;
+  im.onload=()=>{CHARA[k]=u;if(k==="close")face("close");};im.src=u;}));
+function face(k){const c=$("chara"),u=CHARA[k]||CHARA.close;if(!c||!u)return;
+  if(c.getAttribute("src")!==u)c.src=u;c.style.display="block";}
+let blinkAt=Date.now()+2500, blinkEnd=0;
+// 説明の声が流れている間だけ動きます（ほかの時は静止画）。まばたきは、できるだけ言葉の切れ目で入れます
+setInterval(()=>{const now=Date.now();
+  const talking=!voice.paused&&!voice.ended&&voice.src.endsWith("intro.wav");
+  if(!talking){blinkAt=now+2500;blinkEnd=0;face("close");return;}
+  const v=+(MOUTH[Math.floor(voice.currentTime/0.06)]||0);
+  if(now>=blinkAt&&(v===0||now>=blinkAt+2000)){blinkEnd=now+160;blinkAt=now+2500+Math.random()*2500;}
+  face(now<blinkEnd?"blink":["close","half","open"][v]);},30);
+
+function show(html,buttons){$("screen").className="";$("screen").innerHTML=html;const b=$("bar");b.innerHTML="";
+  buttons.forEach(([label,fn,cls])=>{const e=document.createElement("button");e.textContent=label;e.onclick=fn;if(cls)e.className=cls;b.appendChild(e);});}
+
+function title(){stopAll();
+  show('<h1>むかしばなし うたクイズ</h1><img id="chara" alt=""><h2>ピアノを きいて かんがえましょう</h2>',
+  [["せつめいを きく",()=>say("intro")],["はじめる",list]]);face("close");}
+function list(){stopAll();
+  show('<h2>どの きょくに しますか？</h2><div class="nums">'+SONGS.map((s,i)=>'<button class="'+(done.has(i)?"done":"")+'" onclick="listen('+i+')">'+(i+1)+'ばん</button>').join("")+'</div>',
+  [["さいしょの がめん",title,"sub"],["しるしを けす",()=>{done.clear();list();},"sub"]]);}
+function listen(i){const s=SONGS[i];
+  show('<div class="note">🎹🎵</div><h2>よく きいてください</h2><div class="warn" id="warn"></div>',
+  [["もういちど きく",()=>playPiano(s)],["とめる",stopAll],["もんだいへ",()=>quiz(i,1)],["きょく えらび",list,"sub"]]);
+  playPiano(s);}
+function quiz(i,n){stopAll();const s=SONGS[i],set=n===1?s.c1:s.c2;
+  const order=set.map((c,k)=>({c,ok:k===0})).sort(()=>Math.random()-.5);
+  const next=()=>n===1?quiz(i,2):sing(i);
+  const btns=[["きょくを きく",()=>playPiano(s)],["とめる",stopAll]];
+  if(n===2)btns.push(["ヒント",()=>$("hint").innerHTML=s.hint]);
+  btns.push(["こたえを みる",()=>answer(false)],[n===1?"つぎの もんだい":"みんなで うたう",next],["きょく えらび",list,"sub"]);
+  show('<h2>'+(n===1?s.q1:s.q2)+'</h2><div class="cards"></div><div class="hint" id="hint"></div><div class="msg" id="msg"></div><div class="warn" id="warn"></div>',btns);
+  $("screen").className="quiz";
+  const box=document.querySelector(".cards");let solved=false;
+  order.forEach(o=>{const b=document.createElement("button");
+    b.innerHTML='<div class="pic">'+o.c[1]+'</div><div class="word">'+o.c[0]+'</div>';
+    // images/絵の名前.png があれば、絵文字の代わりに表示します
+    const img=new Image();img.alt="";img.onload=()=>{const p=b.querySelector(".pic");p.textContent="";p.appendChild(img);};img.src="images/"+o.c[2]+".png";
+    if(o.ok)b.dataset.ok="1";
+    b.onclick=()=>{if(solved)return;stopAll();if(o.ok){answer(true);pinpon();setTimeout(()=>{if(b.isConnected)say("seikai"+(1+Math.random()*3|0));},700);}
+      else{b.classList.add("ng");$("msg").textContent="おしい！";say("oshii"+(1+Math.random()*3|0));}};
+    box.appendChild(b);});
+  function answer(hit){solved=true;box.querySelectorAll("button").forEach(b=>b.classList.add(b.dataset.ok?"ok":"ng"));$("msg").textContent=hit?"せいかい！":"こたえは これです";}
+}
+function sing(i){stopAll();const s=SONGS[i];done.add(i);
+  show('<h2>🎵 '+s.title+' 🎵</h2><div class="lyrics">'+s.lyrics.join("<br>")+'</div><div class="warn" id="warn"></div>',
+  [["ピアノを ながす",()=>playPiano(s)],["とめる",stopAll],["つぎの きょくを えらぶ",list]]);}
+// 全画面（もう一度押すと もどります。キーボードの Esc でも もどれます）
+$("full").onclick=()=>{$("full").blur();
+  if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(()=>{});};
+document.onfullscreenchange=()=>{$("full").textContent=document.fullscreenElement?"全画面を やめる":"全画面にする";};
+title();
+</script>
+</body>
+</html>
